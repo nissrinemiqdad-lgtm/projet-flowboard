@@ -177,29 +177,31 @@ const form = document.querySelector("#add-card-form");
 
 let cards = [];
 let cardModifier = null;
+
 // charger les données depuis API 
 
-function chargerCartes() {
-    return fetch("https://flowboard-api-virid.vercel.app/cards")
-        .then((res) => {
-
-            if (!res.ok) {
-                throw new Error("Erreur lors du chargement des cartes");
+async function chargerCartes() {
+    try {
+        const data = await axios.get("https://flowboard-api-virid.vercel.app/cards",
+            {
+                headers: {
+                    'X-Workspace': 'public'
+                },
+                params: {
+                    'password': '1234'
+                }
             }
-            return res.json();
-
-        })
-        .then((donnees) => {
-            loading.style.display = "none";
-            console.log(donnees);
-            cards = donnees
-            affichercards(donnees);
-        })
-        .catch((erreur) => {
-            console.error(erreur);
-            loading.textContent = "Impossible de charger les cartes.";
-        });
-
+        )
+        const donnees = data.data;
+        loading.style.display = "none";
+        console.log(donnees);
+        cards = donnees;
+        affichercards(donnees);
+    }
+    catch (error) {
+        console.error(error);
+        loading.textContent = "Impossible de charger les cartes.";
+    }
 }
 chargerCartes()
 
@@ -229,6 +231,13 @@ function creationcard(card, colonne) {
     // priority 
     const priority = document.createElement("span")
 
+    // button supprimer 
+    const supprimerButton = document.createElement("button")
+    supprimerButton.textContent = "X";
+    supprimerButton.className = "btn btn-secondary m-1 btn-Supprimer";
+    supprimerButton.addEventListener("click", Supprimer);
+    supprimerButton.dataset.id = card.id;
+
     if (card.priority === "high") {
         priority.textContent = "Haute";
         priority.className = "badge bg-danger";
@@ -242,43 +251,15 @@ function creationcard(card, colonne) {
         priority.className = "badge bg-success";
     }
 
-    const modifier = document.createElement("button");
+    const modifierboutton = document.createElement("button");
 
-    modifier.textContent = "Modifier";
-    modifier.className = "btn btn-secondary m-1 btn-modifier";
-    modifier.dataset.id = card.id;
-    modifier.addEventListener("click", () => {
+    modifierboutton.textContent = "Modifier";
+    modifierboutton.className = "btn btn-secondary m-1 btn-modifier";
+    modifierboutton.dataset.id = card.id;
 
-        const id = Number(modifier.dataset.id);
+    modifierboutton.addEventListener("click", modifier);
 
-        const card = cards.find((element) => {
-            return element.id === id;
-        });
-        titleCard.value = card.title
-        descriptionCard.value = card.description
-        priorityCard.value = card.priority
-        assigneeCard.value = card.assignee
-        DateCard.value = card.dueDate
-        statusCard.value = card.status
-
-        console.log(card);
-        cardModifier = card.id
-        console.log(cardModifier);
-
-        const modal = new bootstrap.Modal(Modal);
-        modal.show();
-
-        buttonTerminée.addEventListener('click', () => {
-            const modal = bootstrap.Modal.getInstance(Modal)
-            modal.hide()
-
-        })
-
-    });
-
-
-
-    body.append(titre, description, assignee, date, priority, modifier);
+    body.append(titre, description, assignee, date, priority, modifierboutton, supprimerButton);
     div.appendChild(body);
     colonne.appendChild(div);
 }
@@ -301,6 +282,7 @@ function affichercards(cards) {
         return card.status === 'done'
     });
 
+
     cardsTodo.forEach((card) => creationcard(card, todo));
     cardsprogress.forEach((card) => creationcard(card, progress));
     cardsdone.forEach((card) => creationcard(card, done));
@@ -309,7 +291,49 @@ function affichercards(cards) {
     progressCount.textContent = cardsprogress.length;
     doneCount.textContent = cardsdone.length;
 }
-form.addEventListener("submit", (event) => {
+
+async function Supprimer(e) {
+    let id = Number(e.currentTarget.dataset.id)
+    await axios.delete(`https://flowboard-api-virid.vercel.app/cards/${id}`,
+        {
+            headers: {
+                'X-Workspace': 'public'
+            },
+            params: {
+                'password': '1234'
+            }
+        }
+    );
+    for (let i = 0; i < cards.length; i++) {
+        if (cards[i].id === id) {
+            cards.splice(i, 1);
+        }
+    }
+    affichercards(cards);
+}
+
+function modifier(e) {
+    const id = Number(e.currentTarget.dataset.id);
+
+    const card = cards.find((element) => {
+        return element.id === id;
+    });
+    titleCard.value = card.title
+    descriptionCard.value = card.description
+    priorityCard.value = card.priority
+    assigneeCard.value = card.assignee
+    DateCard.value = card.dueDate
+    statusCard.value = card.status
+
+    console.log(card);
+    cardModifier = card.id
+    console.log(cardModifier);
+
+    const modal = new bootstrap.Modal(Modal);
+    modal.show();
+
+}
+form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const nouvelleCarte = {
         title: titleCard.value,
@@ -319,18 +343,28 @@ form.addEventListener("submit", (event) => {
         dueDate: DateCard.value,
         status: statusCard.value
     };
+    await axios.put(`https://flowboard-api-virid.vercel.app/cards/${cardModifier}`, nouvelleCarte,
+        {
+            headers: {
+                'X-Workspace': 'public'
+            },
+            params: {
+                'password': '1234'
+            }
+        }
+    );
     for (let i = 0; i < cards.length; i++) {
         if (cards[i].id === cardModifier) {
             cards[i].title = nouvelleCarte.title;
             cards[i].description = nouvelleCarte.description;
             cards[i].priority = nouvelleCarte.priority;
             cards[i].assignee = nouvelleCarte.assignee;
-            cards[i].dueDate = nouvelleCarte.Date;
+            cards[i].dueDate = nouvelleCarte.dueDate;
             cards[i].status = nouvelleCarte.status;
         }
     }
     affichercards(cards)
-
+    const modal = bootstrap.Modal.getInstance(Modal)
+    modal.hide()
     console.log(cardModifier);
-
 });
